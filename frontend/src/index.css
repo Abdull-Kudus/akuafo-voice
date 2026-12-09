@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-soil-950: #1a120b;
+  --color-soil-800: #3b2a1c;
+  --color-soil-600: #6b4e33;
+  --color-leaf-900: #0b2e21;
+  --color-leaf-700: #145c3f;
+  --color-leaf-500: #2f8f5b;
+  --color-leaf-300: #8fd19e;
+  --color-sun-400: #f2c14e;
+  --color-sun-200: #fbe7b0;
+  --color-cream-50: #fffaf0;
+  --color-cream-100: #f7efdd;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --animate-shine: shine 4s linear infinite;
+  --animate-spin-slow: spin 4s linear infinite;
+  @keyframes shine {
+    from { background-position: 100% 50%; }
+    to { background-position: -100% 50%; }
+  }
+}
+
+html, body, #root { height: 100%; }
+/* Never scroll sideways: long words wrap, nothing may widen the page. */
+html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; }
+#root { overflow-x: clip; }
+*, *::before, *::after { min-width: 0; }
+p, h1, h2, li, summary, span { overflow-wrap: anywhere; }
+body {
+  margin: 0;
+  background: var(--color-cream-50);
+  color: var(--color-soil-950);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Kente-inspired stripe used as a thin accent band */
+.kente {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #f2c14e 0 18px, #145c3f 18px 30px, #b23a2b 30px 38px, #1a120b 38px 42px, #f2c14e 42px 60px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
