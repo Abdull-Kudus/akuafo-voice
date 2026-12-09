@@ -4,6 +4,8 @@
 
 *Akuafo* means "farmers" in Twi.
 
+**Live:** https://akuafo-voice.onrender.com (free server: the first visit after a quiet spell takes up to a minute to wake).
+
 **Demo mode** (`npm run build:demo`) runs entirely in the browser on a 24-question sample, English text only.
 
 ## How it works
@@ -42,7 +44,7 @@ The repo includes a `Dockerfile` and `render.yaml`. One web service builds the R
 
 1. On Render: **New → Blueprint**, pick this repo.
 2. Paste your `KHAYA_API_KEY` (and optionally `OPENROUTER_API_KEY`) when asked.
-3. The free tier has 512 MB of memory, so the build keeps a category-balanced 15,000-question subset (`MAX_ROWS` in the Dockerfile). Free servers sleep when idle; the first visit takes up to a minute to wake.
+3. The free tier has 512 MB of memory, so the build caps the index with `MAX_ROWS=15000` (a category-balanced sample; about 10,000 questions after cleaning). Raise it on a bigger instance. Free servers sleep when idle; the first visit takes up to a minute to wake.
 
 ## Run it locally
 
@@ -68,7 +70,7 @@ npm run dev        # http://localhost:5173, proxies /api to :8000
 npm run build:demo # single-file offline demo in dist-demo/
 ```
 
-**Tests:** `cd backend && pytest` (10 tests: API, language handling, off-topic questions, noise robustness, glossary rescue).
+**Tests:** `cd backend && pytest` (11 tests: API, language handling, off-topic questions, noise robustness, glossary rescue, text answer when speech is unavailable).
 
 ## API
 
@@ -90,7 +92,7 @@ Holds out 10% of questions and reports hit@1/3/5 and MRR@10 against a random bas
 
 ## Limits and safety
 
-- Answers are general guidance. The assistant is told never to invent chemical names or doses, and every answer tells the farmer to check with a local agricultural extension officer for chemicals, doses or sick animals.
+- Answers are general guidance. The assistant is told never to invent chemical names or doses, and the app reminds farmers to check chemicals and doses with their local agricultural extension officer.
 - The Q&A pairs appear to be generated from farmer radio transcripts, so some are loosely worded. Retrieval scores below 0.12 return "I am not sure" instead of a guess.
 - Translation quality for Dagbani, Ewe, Ga and Fante has not been measured here.
 
