@@ -1,0 +1,10 @@
+.env
+data/cache/
+data/farmer_qa.parquet
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+dist-demo/
+*.tsbuildinfo
+backend/reports/
