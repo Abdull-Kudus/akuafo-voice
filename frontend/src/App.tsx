@@ -23,7 +23,10 @@ export default function App() {
   const nextId = useRef(1);
 
   useEffect(() => {
-    backendAvailable().then((ok) => setStatus(ok ? "live" : "demo"));
+    backendAvailable().then((ok) => {
+      setStatus(ok ? "live" : "demo");
+      if (ok) setLanguage((l) => (l === "eng" ? "twi" : l)); // live server: start in Twi
+    });
   }, []);
   useEffect(() => {
     if (turns.length) bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
