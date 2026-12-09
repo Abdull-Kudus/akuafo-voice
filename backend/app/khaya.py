@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from pathlib import Path
 
 import httpx
 
+log = logging.getLogger("akuafo.khaya")
 BASE_URL = "https://api.khaya.ai"
 
 # Khaya language codes for the languages this app supports in its UI.
@@ -65,7 +67,11 @@ class KhayaClient:
         try:
             response = httpx.post(
                 f"{BASE_URL}{path}",
-                headers={"Authorization": f"Bearer {self.api_key}", **kwargs.pop("headers", {})},
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Accept": "application/json; charset=utf-8",
+                    **kwargs.pop("headers", {}),
+                },
                 timeout=self.timeout,
                 **kwargs,
             )
@@ -83,8 +89,11 @@ class KhayaClient:
         name = f"tr-{self._key(pair, text)}.json"
         if (cached := self._read(name)) is not None:
             return json.loads(cached)["text"]
-        body = self._post("/translate/v1/translate", json={"in": text, "lang": pair}).json()
+        response = self._post("/translate/v1/translate", json={"in": text, "lang": pair})
+        # Decode explicitly as UTF-8 so Twi/Dagbani letters (ɛ, ɔ, ŋ, ʒ) survive.
+        body = json.loads(response.content.decode("utf-8"))
         out = str(body.get("text", "") if isinstance(body, dict) else body).strip()
+        log.warning("khaya translate %s content-type=%s sample=%r", pair, response.headers.get("content-type"), response.content[:60])
         self._write(name, json.dumps({"text": out}).encode("utf-8"))
         return out
 
