@@ -222,6 +222,17 @@ export default function App() {
             Ghana Farmer Q&A
           </a>{" "}
           (CC BY-NC 4.0)</span> · Check chemicals and doses with your extension officer.
+          <span className="mt-1 block">
+            Developed by{" "}
+            <a
+              href="https://github.com/Abdull-Kudus"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-leaf-700 underline-offset-2 hover:underline"
+            >
+              Abdul Kudus
+            </a>
+          </span>
         </p>
       </form>
     </div>
