@@ -12,6 +12,7 @@ Extend these lists with an agricultural extension officer; spellings vary by dia
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 
 GLOSSARY: dict[str, dict[str, str]] = {
     "twi": {
@@ -80,12 +81,12 @@ def glossary_terms(text: str, language: str) -> list[str]:
 # in the farmer's own words before translation. Starter lists: verify with native speakers.
 GREETINGS: dict[str, set[str]] = {
     "twi": {"maakye", "maaha", "maadwo", "akwaaba", "agoo", "ɛte", "sɛn", "wo", "ho", "te", "mema", "wo", "akye", "hello", "hi"},
-    "dag": {"dasiba", "dashiba", "desiba", "antire", "aniwula", "naa", "ti", "kpɛlisiba", "hello", "hi"},
+    "dag": {"dasiba", "dashiba", "desiba", "asibaasi", "antire", "aniwula", "naa", "ti", "kpɛlisiba", "hello", "hi"},
     "eng": {"hello", "hi", "hey", "good", "morning", "afternoon", "evening", "greetings"},
 }
 GREETING_HEADS: dict[str, set[str]] = {
     "twi": {"maakye", "maaha", "maadwo", "akwaaba", "agoo", "mema"},
-    "dag": {"dasiba", "dashiba", "desiba", "antire", "aniwula"},
+    "dag": {"dasiba", "dashiba", "desiba", "asibaasi", "antire", "aniwula"},
     "eng": {"hello", "hi", "hey", "greetings", "morning", "afternoon", "evening"},
 }
 
@@ -99,8 +100,14 @@ def is_greeting(text: str, language: str) -> bool:
     """True for a short message made only of greeting words, such as "Dashiba" or "Maakye o"."""
     words = [w.strip(".,!?;:\"()'") for w in (text or "").lower().split()]
     words = [w for w in words if w]
-    if not words or len(words) > 4:
+    if not words or len(words) > 6:
         return False
     vocab = GREETINGS.get(language, set()) | GREETINGS["eng"] | {"o", "oo", "sir", "madam"}
     heads = GREETING_HEADS.get(language, set()) | GREETING_HEADS["eng"]
-    return any(w in heads for w in words) and all(w in vocab for w in words)
+
+    def near(word: str, pool: set[str]) -> bool:
+        # Speech recognition spells greetings differently each time ("Dashiba", "Antri", "Anwula").
+        plain = word.replace("ɛ", "e").replace("ɔ", "o")
+        return word in pool or (len(plain) >= 4 and any(SequenceMatcher(None, plain, p).ratio() >= 0.72 for p in pool))
+
+    return any(near(w, heads) for w in words) and all(near(w, vocab) for w in words)
