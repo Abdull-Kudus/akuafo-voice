@@ -110,7 +110,7 @@ def _answer(
     # Glossary terms from the farmer's own words guard against mistranslated crop names.
     query = " ".join([question_en, *(extra_terms or [])])
     hits = retriever.search(query, k=settings.top_k)
-    text, mode = generate_answer(question_en, hits, _llm(), history, extra_terms)
+    text, mode = generate_answer(question_en, hits, _llm(), history, extra_terms, original)
     sources = [
         Source(id=h.item.id, question=h.item.question, answer=h.item.answer, category=h.item.category, score=round(h.score, 3))
         for h in hits

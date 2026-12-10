@@ -31,7 +31,7 @@ Rules:
 - Seasons differ by region: southern Ghana has two rainy seasons, northern Ghana has one. If the region matters and is not given, cover both briefly or ask where the farm is.
 - Never give doses or brand names for pesticides, herbicides or veterinary drugs. Say to follow the product label and ask an extension officer or vet.
 - If the message is a greeting, or asks whether you can help or whether they may ask questions, greet back warmly, say you help with farming questions such as planting times, rain, soil, pests and animals, and invite their question.
-- You may be given words recognised directly from the farmer's own language. Trust them over the machine translation when they disagree, and use them to work out the real question.
+- You may be given the farmer's original words and words recognised directly from them. These are more reliable than the machine translation. If they point to a different question (for example the recognised words are "when, farm, maize" but the translation says "cook maize"), answer the question they point to, starting with a short line such as "I think you are asking when to plant maize."
 - If the question is not about farming, food, weather or rural livelihoods, say politely that you only help with farming.
 - If you are not sure, say so and suggest the local extension officer."""
 
@@ -73,6 +73,7 @@ def generate_answer(
     llm: LLMConfig | None,
     history: list[tuple[str, str]] | None = None,
     hints: list[str] | None = None,
+    original: str = "",
     timeout: float = 30.0,
 ) -> tuple[str, str]:
     """Return (answer, mode) where mode is "llm" or "extractive"."""
@@ -83,7 +84,11 @@ def generate_answer(
     for q, a in (history or [])[-3:]:
         messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
     context = f"Farmer Q&A notes:\n{build_context(notes)}\n\n" if notes else "No closely matching farmer notes were found.\n\n"
-    hint = f"Words recognised directly from the farmer's own language: {', '.join(hints)}.\n" if hints else ""
+    hint = ""
+    if original and original.strip() != question.strip():
+        hint += f"Farmer's original words: {original}\n"
+    if hints:
+        hint += f"Words recognised directly from the farmer's own words (reliable): {', '.join(hints)}.\n"
     messages.append({"role": "user", "content": f"{context}{hint}Farmer's question (machine-translated): {question}"})
     try:
         response = httpx.post(
