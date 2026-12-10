@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Info, Languages, Mic, Send, Sprout, Square, Volume2 } from "lucide-react";
-import { GlowCard, MovingBorder, ShinyText, SpotlightSection, SplitText, TextGenerate, Thinking, useSeconds } from "./components/ui/fx";
+import { BookOpen, Info, Mic, Send, Sprout, Square, Volume2 } from "lucide-react";
+import { GlowCard, MovingBorder, SplitText, TextGenerate, Thinking, useSeconds } from "./components/ui/fx";
+import { AkuafoFace } from "./components/ui/akuafo-face";
+import { LanguagePicker } from "./components/ui/language-picker";
 import { askText, askVoice, backendAvailable, LANGUAGES, SUGGESTIONS, type Answer } from "./lib/api";
 import { assistantAvatar, farmerAvatar } from "./lib/avatar";
 import { cn } from "./lib/cn";
@@ -76,50 +78,57 @@ export default function App() {
       <header className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4">
         <div className="flex items-center gap-2.5">
           <img src={assistantAvatar()} alt="" className="size-9 rounded-xl" />
-          <div>
-            <p className="font-display text-lg font-bold leading-none">Akuafo Voice</p>
-            <p className="text-xs text-soil-600">Farming answers in your language</p>
-          </div>
+          <p className="font-display text-xl font-bold leading-none">Akuafo Voice</p>
         </div>
-        <label className="flex items-center gap-2 rounded-full border border-soil-600/20 bg-white px-3 py-1.5 text-sm">
-          <Languages className="size-4 text-leaf-700" aria-hidden />
-          <span className="sr-only">Language</span>
-          <select value={language} onChange={(e) => setLanguage(e.target.value)} className="bg-transparent font-medium outline-none">
-            {Object.entries(LANGUAGES).map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LanguagePicker value={language} onChange={setLanguage} />
       </header>
 
       <main className="mx-auto max-w-4xl px-5 pb-44">
         {turns.length === 0 && (
-          <SpotlightSection className="mt-2 rounded-3xl bg-leaf-900 px-6 py-12 text-cream-50 sm:px-10">
-            <div className="mb-4">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs">
-                <Sprout className="size-3.5" aria-hidden /> Voice and translation by Khaya AI
-              </span>
-            </div>
-            <SplitText text="Ask about your farm in Twi or Dagbani. Hear the answer back." className="font-display text-3xl font-bold leading-tight sm:text-5xl" />
-            <p className="mt-4 max-w-xl text-cream-100/85">
-              Speak or type a question about crops, pests or soil. Answers come from thousands of real questions asked by Ghanaian
-              farmers.
-            </p>
-            <ShinyText base="#f4ead2" className="mt-6 inline-block text-sm font-medium">Akuafo means "farmers" in Twi</ShinyText>
-            <div className="mt-8 flex flex-wrap gap-2">
+          <section className="flex flex-col items-center pt-6 text-center sm:pt-10">
+            <AkuafoFace mood={recording ? "listening" : busy ? "thinking" : "idle"} size={150} />
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.55, type: "spring", stiffness: 260, damping: 20 }}
+              className="relative mt-3 rounded-2xl border border-soil-600/10 bg-white px-5 py-3"
+            >
+              <span className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 border-l border-t border-soil-600/10 bg-white" aria-hidden />
+              <SplitText
+                text={recording ? "I'm listening…" : "Akwaaba! Ask me about your farm."}
+                className="font-display text-2xl font-bold leading-snug text-leaf-900 sm:text-3xl"
+              />
+            </motion.div>
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.1 }}
+              className="mt-3 text-soil-600"
+            >
+              Speak or type in <span className="font-semibold text-leaf-700">Twi</span> or{" "}
+              <span className="font-semibold text-leaf-700">Dagbani</span>. I'll answer out loud.
+            </motion.p>
+            <motion.div
+              className="mt-7 flex max-w-2xl flex-wrap justify-center gap-2"
+              initial="hidden"
+              animate="show"
+              variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 1.3 } } }}
+            >
               {SUGGESTIONS.map((s) => (
-                <button
+                <motion.button
                   key={s}
+                  variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => ask(s)}
-                  className="rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-left text-sm transition hover:bg-white/15"
+                  className="inline-flex items-center gap-2 rounded-full border border-leaf-700/15 bg-white px-4 py-2 text-left text-sm text-soil-800 transition-colors hover:border-leaf-500/50 hover:bg-leaf-300/15"
                 >
+                  <Sprout className="size-3.5 shrink-0 text-leaf-500" aria-hidden />
                   {s}
-                </button>
+                </motion.button>
               ))}
-            </div>
-          </SpotlightSection>
+            </motion.div>
+          </section>
         )}
 
         {status === "checking" && (
