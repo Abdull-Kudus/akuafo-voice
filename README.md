@@ -21,8 +21,9 @@
                                          TF-IDF hybrid retriever over 151k Q&A pairs
                                                                │
                                                                ▼
-                                  LLM (OpenRouter), grounded in the top 4 answers
-                                  or an extractive fallback with no LLM key
+                   LLM (Groq or OpenRouter): general farming knowledge + the matching
+                   farmer notes + the last 3 turns; asks to rephrase if the translation
+                   is garbled. Without an LLM key, the best-matching stored answer.
                                                                │
                                                                ▼
                 Khaya MT (English → Twi/Dagbani)  ──►  Khaya TTS  ──►  farmer hears the answer
@@ -43,7 +44,7 @@ The retriever would then search for the wrong thing. `backend/app/glossary.py` m
 The repo includes a `Dockerfile` and `render.yaml`. One web service builds the React app and serves it together with the API.
 
 1. On Render: **New → Blueprint**, pick this repo.
-2. Paste your `KHAYA_API_KEY` (and optionally `OPENROUTER_API_KEY`) when asked.
+2. Paste your `KHAYA_API_KEY` and `GROQ_API_KEY` when asked (`OPENROUTER_API_KEY` also works instead of Groq).
 3. The free tier has 512 MB of memory, so the build caps the index with `MAX_ROWS=15000` (a category-balanced sample; about 10,000 questions after cleaning). Raise it on a bigger instance. Free servers sleep when idle; the first visit takes up to a minute to wake.
 
 ## Run it locally
@@ -54,12 +55,12 @@ The repo includes a `Dockerfile` and `render.yaml`. One web service builds the R
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # add KHAYA_API_KEY (and OPENROUTER_API_KEY if you have one)
+cp .env.example .env          # add KHAYA_API_KEY, and GROQ_API_KEY (or OPENROUTER_API_KEY) for AI answers
 python -m scripts.prepare_data   # downloads ghananlpcommunity/ghana-farmer-qa → data/farmer_qa.parquet
 uvicorn app.main:app --reload
 ```
 
-Without the full dataset it falls back to the 24-row sample. Without an OpenRouter key it returns the best-matching answer directly (extractive mode). Without a Khaya key, English text questions still work; voice and local languages return 503 with a clear message.
+Without the full dataset it falls back to the 24-row sample. Without an LLM key (Groq or OpenRouter) it returns the best-matching stored answer directly (extractive mode), which cannot handle general questions. Without a Khaya key, English text questions still work; voice and local languages return 503 with a clear message.
 
 **Frontend:**
 
@@ -70,7 +71,7 @@ npm run dev        # http://localhost:5173, proxies /api to :8000
 npm run build:demo # single-file offline demo in dist-demo/
 ```
 
-**Tests:** `cd backend && pytest` (11 tests: API, language handling, off-topic questions, noise robustness, glossary rescue, text answer when speech is unavailable).
+**Tests:** `cd backend && pytest` (13 tests: API, language handling, off-topic questions, noise robustness, glossary rescue and whole-word matching, text answer when speech is unavailable, LLM prompt with history and safety rules).
 
 ## API
 
