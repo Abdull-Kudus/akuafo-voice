@@ -42,21 +42,25 @@ export async function backendAvailable(): Promise<boolean> {
   return false;
 }
 
-export async function askText(question: string, language: string, live: boolean): Promise<Answer> {
+/** Earlier turns (in English) so follow-up questions have context. */
+export type Turn = { q: string; a: string };
+
+export async function askText(question: string, language: string, live: boolean, history: Turn[] = []): Promise<Answer> {
   if (!live) return demoAnswer(question, language);
   const r = await fetch("/api/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, language, speak: language !== "eng" }),
+    body: JSON.stringify({ question, language, speak: language !== "eng", history }),
   });
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `Server error ${r.status}`);
   return r.json();
 }
 
-export async function askVoice(audio: Blob, language: string): Promise<Answer> {
+export async function askVoice(audio: Blob, language: string, history: Turn[] = []): Promise<Answer> {
   const form = new FormData();
   form.append("audio", audio, "question.wav");
   form.append("language", language);
+  form.append("history", JSON.stringify(history));
   const r = await fetch("/api/voice", { method: "POST", body: form });
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `Server error ${r.status}`);
   return r.json();
