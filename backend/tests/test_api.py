@@ -166,5 +166,63 @@ def test_llm_gets_general_question_history_and_safety_prompt(client, monkeypatch
 def test_glossary_matches_whole_words_only():
     from app.glossary import glossary_terms
 
-    assert glossary_terms("Bondali ka n ni tooi ko'nyuli.", "dag") == []
+    assert "yam" not in glossary_terms("Bondali ka n ni tooi ko'nyuli.", "dag")
     assert glossary_terms("n nyuli maa", "dag") == ["yam"]
+
+
+def test_greetings_are_recognised_before_translation(client, monkeypatch):
+    """Khaya once translated the Dagbani greeting "Dashiba" as "palatable"."""
+    from app.glossary import is_greeting
+
+    assert is_greeting("Dashiba", "dag") and is_greeting("Maakye o", "twi") and is_greeting("Hello", "eng")
+    assert not is_greeting("Bondali ka n ni tooi ko nyuli", "dag")
+    assert not is_greeting("Hello, when do I plant maize?", "eng")
+
+    class FakeKhaya:
+        enabled = True
+
+        def translate(self, text, source, target):
+            return "palatable" if target == "eng" else "Dagbani greeting reply"
+
+        def synthesize(self, text, language, speaker="female"):
+            return b"RIFF"
+
+    monkeypatch.setattr(main, "khaya", lambda: FakeKhaya())
+    body = client.post("/api/ask", json={"question": "Dashiba", "language": "dag"}).json()
+    assert body["mode"] == "greeting" and body["answer_english"].startswith("Hello")
+    assert body["sources"] == []
+
+
+def test_recognised_words_reach_the_llm(client, monkeypatch):
+    import dataclasses
+
+    from app import answer as answer_mod
+
+    sent = {}
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Plant yam at the start of the rains."}}]}
+
+    class FakeKhaya:
+        enabled = True
+
+        def translate(self, text, source, target):
+            return "I will be able to cook a lot of yam beside the rock." if target == "eng" else "local"
+
+        def synthesize(self, text, language, speaker="female"):
+            return b"RIFF"
+
+    def fake_post(url, headers, json, timeout):
+        sent["body"] = json
+        return FakeResp()
+
+    monkeypatch.setattr(main, "settings", dataclasses.replace(main.settings, groq_api_key="k"))
+    monkeypatch.setattr(main, "khaya", lambda: FakeKhaya())
+    monkeypatch.setattr(answer_mod.httpx, "post", fake_post)
+    body = client.post("/api/ask", json={"question": "Bondali ka n ni tooi ko nyuli", "language": "dag"}).json()
+    assert body["glossary_terms"] == ["when", "farm", "yam"]
+    assert "when, farm, yam" in sent["body"]["messages"][-1]["content"]
