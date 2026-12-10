@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import json
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -19,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .answer import generate_answer
+from .answer import generate_answer, llm_config
 from .config import get_settings
 from .corpus import load_corpus
 from .glossary import glossary_terms
@@ -58,10 +59,16 @@ class Source(BaseModel):
     score: float
 
 
+class Turn(BaseModel):
+    q: str = Field(max_length=600)
+    a: str = Field(max_length=1500)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=600)
     language: str = Field(default="eng", description="'eng' or a Khaya code such as 'twi'")
     speak: bool = False
+    history: list[Turn] = Field(default_factory=list, max_length=6, description="Earlier turns, in English")
 
 
 class AskResponse(BaseModel):
@@ -77,12 +84,27 @@ class AskResponse(BaseModel):
     notes: list[str] = []
 
 
-def _answer(question_en: str, extra_terms: list[str] | None = None) -> tuple[str, str, list[Source]]:
+def _parse_history(raw: str) -> list[tuple[str, str]]:
+    """History arrives as a JSON list of {"q", "a"} in multipart voice requests."""
+    try:
+        items = json.loads(raw or "[]")
+        return [(str(t["q"])[:600], str(t["a"])[:1500]) for t in items[-6:] if isinstance(t, dict)]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def _llm():
+    return llm_config(settings.groq_api_key, settings.groq_model, settings.openrouter_api_key, settings.openrouter_model)
+
+
+def _answer(
+    question_en: str, extra_terms: list[str] | None = None, history: list[tuple[str, str]] | None = None
+) -> tuple[str, str, list[Source]]:
     retriever, _ = state()
     # Glossary terms from the farmer's own words guard against mistranslated crop names.
     query = " ".join([question_en, *(extra_terms or [])])
     hits = retriever.search(query, k=settings.top_k)
-    text, mode = generate_answer(question_en, hits, settings.openrouter_api_key, settings.openrouter_model)
+    text, mode = generate_answer(question_en, hits, _llm(), history)
     sources = [
         Source(id=h.item.id, question=h.item.question, answer=h.item.answer, category=h.item.category, score=round(h.score, 3))
         for h in hits
@@ -129,7 +151,7 @@ def health():
         "corpus": source,
         "documents": len(retriever.items),
         "khaya": bool(settings.khaya_api_key),
-        "llm": bool(settings.openrouter_api_key),
+        "llm": _llm() is not None,
         "languages": LANGUAGES,
     }
 
@@ -150,7 +172,8 @@ def ask(req: AskRequest):
         except KhayaError as exc:
             raise HTTPException(502, str(exc)) from exc
     terms = glossary_terms(req.question, language) if language != "eng" else []
-    answer_en, mode, sources = _answer(question_en, terms)
+    history = [(t.q, t.a) for t in req.history]
+    answer_en, mode, sources = _answer(question_en, terms, history)
     local, audio = _localise(answer_en, language, req.speak, notes)
     return AskResponse(
         question=req.question,
@@ -167,7 +190,7 @@ def ask(req: AskRequest):
 
 
 @app.post("/api/voice", response_model=AskResponse)
-async def voice(audio: UploadFile = File(...), language: str = Form("twi")):
+async def voice(audio: UploadFile = File(...), language: str = Form("twi"), history: str = Form("[]")):
     language = language.lower()
     if language not in LANGUAGES:
         raise HTTPException(422, f"Unsupported language '{language}'.")
@@ -188,7 +211,7 @@ async def voice(audio: UploadFile = File(...), language: str = Form("twi")):
         raise HTTPException(502, str(exc)) from exc
     notes: list[str] = []
     terms = glossary_terms(transcript, language)
-    answer_en, mode, sources = _answer(question_en, terms)
+    answer_en, mode, sources = _answer(question_en, terms, _parse_history(history))
     local, audio_b64 = _localise(answer_en, language, True, notes)
     return AskResponse(
         question=transcript,

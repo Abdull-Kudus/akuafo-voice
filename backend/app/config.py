@@ -11,6 +11,8 @@ DATA_DIR = BACKEND_DIR / "data"
 @dataclass(frozen=True)
 class Settings:
     khaya_api_key: str = field(default_factory=lambda: os.getenv("KHAYA_API_KEY", ""))
+    groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
+    groq_model: str = field(default_factory=lambda: os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"))
     openrouter_api_key: str = field(default_factory=lambda: os.getenv("OPENROUTER_API_KEY", ""))
     openrouter_model: str = field(
         default_factory=lambda: os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct")

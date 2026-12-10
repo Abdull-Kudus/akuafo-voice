@@ -57,7 +57,8 @@ def glossary_terms(text: str, language: str) -> list[str]:
     """English meanings of glossary words found in ``text`` (in order, no repeats)."""
     table = GLOSSARY.get(language, {})
     found: list[str] = []
-    words = re.findall(r"[^\W\d_]+", (text or "").lower())
+    # Whole space-separated words only: "ko'nyuli" must not match "nyuli".
+    words = [w.strip(".,!?;:\"()") for w in (text or "").lower().split()]
     for w in words:
         meaning = table.get(w)
         if meaning and meaning not in found:
