@@ -58,7 +58,7 @@ def test_voice_without_key_is_503(client, monkeypatch):
 def test_off_topic_question_gets_unsure_answer():
     items = clean_rows([{"question": "Why do my yams rot in storage?", "answer": "Yams breathe and need a ventilated barn to stop rot."}])
     hits = Retriever(items).search("Who won the football match yesterday?", k=1)
-    answer, mode = generate_answer("Who won?", hits, api_key="", model="x")
+    answer, mode = generate_answer("Who won?", hits, None)
     assert answer == FALLBACK_UNSURE and mode == "extractive"
 
 
@@ -123,3 +123,48 @@ def test_text_answer_survives_tts_failure(client, monkeypatch):
     assert body["answer_local"] == "Dagbani answer"
     assert body["audio_base64"] is None
     assert any("Spoken audio" in n for n in body["notes"])
+
+
+def test_llm_gets_general_question_history_and_safety_prompt(client, monkeypatch):
+    """With an LLM key, general questions go to the model with notes, history and the safety rules."""
+    import dataclasses
+
+    import httpx
+
+    from app import answer as answer_mod
+
+    sent = {}
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "In southern Ghana the main rains start in March or April."}}]}
+
+    def fake_post(url, headers, json, timeout):
+        sent.update(url=url, body=json)
+        return FakeResp()
+
+    monkeypatch.setattr(main, "settings", dataclasses.replace(main.settings, groq_api_key="test-key"))
+    monkeypatch.setattr(answer_mod.httpx, "post", fake_post)
+    r = client.post(
+        "/api/ask",
+        json={"question": "When is the rainy season?", "language": "eng", "history": [{"q": "I grow maize", "a": "Good."}]},
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["mode"] == "llm"
+    assert body["answer_english"].startswith("In southern Ghana")
+    assert "groq.com" in sent["url"]
+    msgs = sent["body"]["messages"]
+    assert "Never give doses" in msgs[0]["content"] and "did not understand" in msgs[0]["content"]
+    assert msgs[1] == {"role": "user", "content": "I grow maize"}
+    assert "When is the rainy season?" in msgs[-1]["content"]
+    assert httpx  # imported for the monkeypatch target
+
+
+def test_glossary_matches_whole_words_only():
+    from app.glossary import glossary_terms
+
+    assert glossary_terms("Bondali ka n ni tooi ko'nyuli.", "dag") == []
+    assert glossary_terms("n nyuli maa", "dag") == ["yam"]
