@@ -40,11 +40,21 @@ GLOSSARY: dict[str, dict[str, str]] = {
         "nhini": "roots",
         "porɔw": "rot",
         "porow": "rot",
+        "afuo": "farm",
+        "osu": "rain",
+        "bere": "time season",
     },
     # Dagbani and Ewe lists are starters only: verify and extend with native speakers.
     "dag": {
         "nyuli": "yam",
         "kawana": "maize corn",
+        "bondali": "when",
+        "ko": "farm",
+        "kɔ": "farm",
+        "kɔbu": "farming",
+        "puu": "farm",
+        "saa": "rain",
+        "tiŋgbani": "land soil",
     },
     "ewe": {
         "bli": "maize corn",
@@ -64,3 +74,33 @@ def glossary_terms(text: str, language: str) -> list[str]:
         if meaning and meaning not in found:
             found.append(meaning)
     return found
+
+
+# Greetings are short and often mistranslated ("Dashiba" -> "palatable"), so recognise them
+# in the farmer's own words before translation. Starter lists: verify with native speakers.
+GREETINGS: dict[str, set[str]] = {
+    "twi": {"maakye", "maaha", "maadwo", "akwaaba", "agoo", "ɛte", "sɛn", "wo", "ho", "te", "mema", "wo", "akye", "hello", "hi"},
+    "dag": {"dasiba", "dashiba", "desiba", "antire", "aniwula", "naa", "ti", "kpɛlisiba", "hello", "hi"},
+    "eng": {"hello", "hi", "hey", "good", "morning", "afternoon", "evening", "greetings"},
+}
+GREETING_HEADS: dict[str, set[str]] = {
+    "twi": {"maakye", "maaha", "maadwo", "akwaaba", "agoo", "mema"},
+    "dag": {"dasiba", "dashiba", "desiba", "antire", "aniwula"},
+    "eng": {"hello", "hi", "hey", "greetings", "morning", "afternoon", "evening"},
+}
+
+GREETING_REPLY = (
+    "Hello, you are welcome! I am Akuafo Voice. Ask me anything about your farm, "
+    "such as when to plant, the rains, soil, pests or animals."
+)
+
+
+def is_greeting(text: str, language: str) -> bool:
+    """True for a short message made only of greeting words, such as "Dashiba" or "Maakye o"."""
+    words = [w.strip(".,!?;:\"()'") for w in (text or "").lower().split()]
+    words = [w for w in words if w]
+    if not words or len(words) > 4:
+        return False
+    vocab = GREETINGS.get(language, set()) | GREETINGS["eng"] | {"o", "oo", "sir", "madam"}
+    heads = GREETING_HEADS.get(language, set()) | GREETING_HEADS["eng"]
+    return any(w in heads for w in words) and all(w in vocab for w in words)

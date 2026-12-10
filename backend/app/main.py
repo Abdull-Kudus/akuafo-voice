@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from .answer import generate_answer, llm_config
 from .config import get_settings
 from .corpus import load_corpus
-from .glossary import glossary_terms
+from .glossary import GREETING_REPLY, glossary_terms, is_greeting
 from .khaya import LANGUAGES, KhayaClient, KhayaError
 from .retriever import Retriever
 
@@ -98,13 +98,19 @@ def _llm():
 
 
 def _answer(
-    question_en: str, extra_terms: list[str] | None = None, history: list[tuple[str, str]] | None = None
+    question_en: str,
+    extra_terms: list[str] | None = None,
+    history: list[tuple[str, str]] | None = None,
+    original: str = "",
+    language: str = "eng",
 ) -> tuple[str, str, list[Source]]:
+    if is_greeting(original or question_en, language):
+        return GREETING_REPLY, "greeting", []
     retriever, _ = state()
     # Glossary terms from the farmer's own words guard against mistranslated crop names.
     query = " ".join([question_en, *(extra_terms or [])])
     hits = retriever.search(query, k=settings.top_k)
-    text, mode = generate_answer(question_en, hits, _llm(), history)
+    text, mode = generate_answer(question_en, hits, _llm(), history, extra_terms)
     sources = [
         Source(id=h.item.id, question=h.item.question, answer=h.item.answer, category=h.item.category, score=round(h.score, 3))
         for h in hits
@@ -173,7 +179,7 @@ def ask(req: AskRequest):
             raise HTTPException(502, str(exc)) from exc
     terms = glossary_terms(req.question, language) if language != "eng" else []
     history = [(t.q, t.a) for t in req.history]
-    answer_en, mode, sources = _answer(question_en, terms, history)
+    answer_en, mode, sources = _answer(question_en, terms, history, req.question, language)
     local, audio = _localise(answer_en, language, req.speak, notes)
     return AskResponse(
         question=req.question,
@@ -211,7 +217,7 @@ async def voice(audio: UploadFile = File(...), language: str = Form("twi"), hist
         raise HTTPException(502, str(exc)) from exc
     notes: list[str] = []
     terms = glossary_terms(transcript, language)
-    answer_en, mode, sources = _answer(question_en, terms, _parse_history(history))
+    answer_en, mode, sources = _answer(question_en, terms, _parse_history(history), transcript, language)
     local, audio_b64 = _localise(answer_en, language, True, notes)
     return AskResponse(
         question=transcript,
