@@ -48,11 +48,18 @@ export default function App() {
     }
   };
 
+  // Last three answered turns, in English, for follow-up questions.
+  const history = () =>
+    turns
+      .filter((t) => t.answer)
+      .slice(-3)
+      .map((t) => ({ q: t.answer!.question_english || t.answer!.question, a: t.answer!.answer_english }));
+
   const ask = (q: string) => {
     const question = q.trim();
     if (question.length < 3 || busy) return;
     setInput("");
-    run(question, false, () => askText(question, language, live));
+    run(question, false, () => askText(question, language, live, history()));
   };
 
   const toggleMic = async () => {
@@ -69,7 +76,7 @@ export default function App() {
     }
     setRecording(false);
     const audio = await recorder.current!.stop();
-    run("Listening to your question…", true, () => askVoice(audio, language));
+    run("Listening to your question…", true, () => askVoice(audio, language, history()));
   };
 
   return (
