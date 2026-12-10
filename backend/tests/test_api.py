@@ -226,4 +226,5 @@ def test_recognised_words_reach_the_llm(client, monkeypatch):
     monkeypatch.setattr(answer_mod.httpx, "post", fake_post)
     body = client.post("/api/ask", json={"question": "Bondali ka n ni tooi ko nyuli", "language": "dag"}).json()
     assert body["glossary_terms"] == ["when", "farm", "yam"]
-    assert "when, farm, yam" in sent["body"]["messages"][-1]["content"]
+    last = sent["body"]["messages"][-1]["content"]
+    assert "when, farm, yam" in last and "Bondali ka n ni tooi ko nyuli" in last
