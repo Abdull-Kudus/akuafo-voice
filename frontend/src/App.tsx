@@ -257,7 +257,7 @@ export default function App() {
 
 function AnswerCard({ answer }: { answer: Answer }) {
   const audio = answer.audio_base64 ? `data:audio/wav;base64,${answer.audio_base64}` : null;
-  const translated = answer.language !== "eng" && answer.question_english && answer.question_english !== answer.question;
+  const translated = answer.mode !== "greeting" && answer.language !== "eng" && answer.question_english && answer.question_english !== answer.question;
   return (
     <div className="space-y-3">
       <div className="rounded-2xl rounded-tl-md border border-soil-600/10 bg-white px-5 py-4">
