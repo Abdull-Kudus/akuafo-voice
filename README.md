@@ -71,7 +71,7 @@ npm run dev        # http://localhost:5173, proxies /api to :8000
 npm run build:demo # single-file offline demo in dist-demo/
 ```
 
-**Tests:** `cd backend && pytest` (13 tests: API, language handling, off-topic questions, noise robustness, glossary rescue and whole-word matching, text answer when speech is unavailable, LLM prompt with history and safety rules).
+**Tests:** `cd backend && pytest` (15 tests: greeting detection, recognised words passed to the AI, API, language handling, off-topic questions, noise robustness, glossary rescue and whole-word matching, text answer when speech is unavailable, LLM prompt with history and safety rules).
 
 ## API
 
