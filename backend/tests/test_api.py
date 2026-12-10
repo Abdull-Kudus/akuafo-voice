@@ -177,6 +177,7 @@ def test_greetings_are_recognised_before_translation(client, monkeypatch):
     assert is_greeting("Dashiba", "dag") and is_greeting("Maakye o", "twi") and is_greeting("Hello", "eng")
     assert not is_greeting("Bondali ka n ni tooi ko nyuli", "dag")
     assert not is_greeting("Hello, when do I plant maize?", "eng")
+    assert is_greeting("Dasiba. Antire. Aniwula.", "dag") and is_greeting("Asibaasi.", "dag") and is_greeting("Antri", "dag")
 
     class FakeKhaya:
         enabled = True
